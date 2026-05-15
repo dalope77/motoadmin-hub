@@ -6,7 +6,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Loader2, FileText, CheckCircle } from "lucide-react";
+import { Loader2, FileText, CheckCircle, Download } from "lucide-react";
+import { generatePDF } from "@/lib/pdf-generator";
+import { useAuth } from "@/hooks/use-auth";
 
 interface FichaMedicaFormProps {
   onSuccess: (data: any) => void;
@@ -14,6 +16,7 @@ interface FichaMedicaFormProps {
 }
 
 const FichaMedicaForm = ({ onSuccess, initialData }: FichaMedicaFormProps) => {
+  const { profile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1);
 
@@ -49,13 +52,40 @@ const FichaMedicaForm = ({ onSuccess, initialData }: FichaMedicaFormProps) => {
   };
 
   const handleSubmit = async () => {
+    if (!profile) {
+      toast.error("Error: No se encontró el perfil del usuario");
+      return;
+    }
     setLoading(true);
-    // Simulación de guardado (esto se guardará en la columna 'data' de 'tramite_submissions' o tabla específica)
-    setTimeout(() => {
+    
+    // Generate PDF
+    try {
+      generatePDF({
+        title: "Ficha Médica Digital",
+        user: {
+          nombre: profile.nombre || "",
+          apellido: profile.apellido || "",
+          dni: profile.dni || "",
+          email: profile.email || undefined,
+          telefono: profile.telefono || undefined
+        },
+        data: formData
+      });
+      
+      toast.info("Generando comprobante PDF con marca de agua...");
+      
+      // Simulación de guardado
+      setTimeout(() => {
+        setLoading(false);
+        toast.success("Ficha Médica completada y comprobante descargado");
+        onSuccess(formData);
+      }, 1500);
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      toast.error("Error al generar el PDF, pero los datos se guardaron.");
       setLoading(false);
-      toast.success("Ficha Médica completada correctamente");
       onSuccess(formData);
-    }, 1500);
+    }
   };
 
   return (

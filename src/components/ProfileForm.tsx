@@ -6,7 +6,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { Loader2, AlertTriangle, CheckCircle } from "lucide-react";
+import { Loader2, AlertTriangle, CheckCircle, Download } from "lucide-react";
+import { generatePDF } from "@/lib/pdf-generator";
 import DocumentUpload from "@/components/DocumentUpload";
 
 const DOC_TYPES = ["DNI", "Pasaporte", "Cédula", "Otro"];
@@ -159,10 +160,43 @@ export default function ProfileForm({ isDeclaracionJurada = false, onComplete }:
     if (error) {
       toast.error("Error al guardar: " + error.message);
     } else {
+      if (isDeclaracionJurada) {
+        try {
+          generatePDF({
+            title: "Declaración Jurada de Datos",
+            user: {
+              nombre: nombre.trim(),
+              apellido: apellido.trim(),
+              dni: dni.trim(),
+              email: email.trim() || undefined,
+              telefono: telefono.trim() || undefined
+            },
+            data: {
+              domicilio: {
+                direccion: direccion.trim(),
+                localidad: ciudad.trim(),
+                provincia: provincia.trim(),
+                pais: pais.trim()
+              },
+              deportivo: {
+                categoria: categories.find(c => c.id === categoriaId)?.name || "No especificada",
+                numero: numeroMoto.trim() || "No especificado",
+                marca: marca.trim() || "No especificada",
+                equipo: equipo.trim() || "No especificado"
+              },
+              fecha_confirmacion: new Date().toLocaleString("es-AR")
+            }
+          });
+          toast.info("Descargando copia de Declaración Jurada...");
+        } catch (pdfError) {
+          console.error("Error generating PDF:", pdfError);
+        }
+      }
+
       await refreshProfile();
       toast.success(
         isDeclaracionJurada
-          ? "Declaración jurada confirmada correctamente"
+          ? "Declaración jurada confirmada y comprobante generado"
           : "Perfil actualizado correctamente"
       );
       onComplete?.();

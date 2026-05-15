@@ -38,9 +38,9 @@ const Licencias = () => {
   const aprobada = submission?.status === "approved" || !!submission?.qr_payload;
 
   const steps = [
-    { icon: FileText, title: "Completar formulario", desc: "Datos personales, categoría y número de piloto deseado.", done: perfilOk },
-    { icon: CreditCard, title: "Documentación", desc: "Subí DNI (anverso y reverso) en tu perfil.", done: docsOk },
-    { icon: Clock, title: "Revisión", desc: "CAMOD revisa tu documentación y pago.", done: aprobada, active: enRevision },
+    { icon: FileText, title: "Completar Datos", desc: "Completá tu declaración jurada digital con datos personales y deportivos.", done: perfilOk },
+    { icon: FileText, title: "Ficha Médica", desc: "Completá la Ficha Médica Digital online. Se generará un PDF de respaldo automáticamente.", done: docsOk },
+    { icon: Clock, title: "Revisión", desc: "CAMOD revisa tu documentación digital y pago.", done: aprobada, active: enRevision },
     { icon: CheckCircle, title: "Licencia emitida", desc: "Recibí tu credencial digital y tu número de piloto asignado.", done: aprobada },
   ];
 
