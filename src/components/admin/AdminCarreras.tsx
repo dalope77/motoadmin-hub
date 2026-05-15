@@ -38,6 +38,50 @@ export default function AdminCarreras() {
     setLoading(false);
   };
 
+  const initializeOfficialCalendar = async () => {
+    if (!confirm("Esto eliminará las carreras actuales y cargará el calendario oficial 2026. ¿Continuar?")) return;
+    setLoading(true);
+    
+    // 1. Limpiar carreras actuales
+    await supabase.from("carreras").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+
+    const officialRaces = [
+      // CAV (Velocidad)
+      { nombre: "1° FECHA CAV - TERMAS DE RIO HONDO", fecha: "2026-04-05", lugar: "Santiago del Estero", categorias: ["CAV", "Velocidad"], inscripcion_abierta: true },
+      { nombre: "2° FECHA CAV - TOAY", fecha: "2026-05-24", lugar: "La Pampa", categorias: ["CAV", "Velocidad"], inscripcion_abierta: false },
+      { nombre: "3° FECHA CAV - SAN NICOLAS", fecha: "2026-06-21", lugar: "Buenos Aires", categorias: ["CAV", "Velocidad"], inscripcion_abierta: false },
+      { nombre: "4° FECHA CAV - AUTODROMO DE CONCORDIA", fecha: "2026-08-09", lugar: "Entre Ríos", categorias: ["CAV", "Velocidad"], inscripcion_abierta: false },
+      { nombre: "5° FECHA CAV - VILLICUM", fecha: "2026-09-06", lugar: "San Juan", categorias: ["CAV", "Velocidad"], inscripcion_abierta: false },
+      { nombre: "6° FECHA CAV - TERMAS DE RIO HONDO", fecha: "2026-10-11", lugar: "Santiago del Estero", categorias: ["CAV", "Velocidad"], inscripcion_abierta: false },
+      { nombre: "7° FECHA CAV - VILLICUM", fecha: "2026-11-15", lugar: "San Juan", categorias: ["CAV", "Velocidad"], inscripcion_abierta: false },
+      
+      // MX (Motocross)
+      { nombre: "1° FECHA MXA - WMX/MINI - LAS BARDAS", fecha: "2026-04-12", lugar: "Neuquén", categorias: ["MX", "Motocross"], inscripcion_abierta: true },
+      { nombre: "2° FECHA MXA - WMX - DOLORES", fecha: "2026-05-10", lugar: "Buenos Aires", categorias: ["MX", "Motocross"], inscripcion_abierta: false },
+      { nombre: "3° FECHA MXA - MINI - Gral. ALVEAR", fecha: "2026-06-07", lugar: "Mendoza", categorias: ["MX", "Motocross"], inscripcion_abierta: false },
+      { nombre: "4° FECHA MXA - WMX - SAN JUAN", fecha: "2026-07-12", lugar: "San Juan", categorias: ["MX", "Motocross"], inscripcion_abierta: false },
+      { nombre: "5° FECHA MXA - MINI - CAMPANAS DE ROSARIO", fecha: "2026-08-09", lugar: "Catamarca", categorias: ["MX", "Motocross"], inscripcion_abierta: false },
+      { nombre: "6° FECHA MXA - WMX - EL DORADO", fecha: "2026-09-06", lugar: "Misiones", categorias: ["MX", "Motocross"], inscripcion_abierta: false },
+      
+      // Enduro
+      { nombre: "ENDURO DEL VERANO 2026", fecha: "2026-02-22", lugar: "Villa Gesell, Buenos Aires", categorias: ["Enduro"], inscripcion_abierta: false },
+      { nombre: "1° FECHA ENDURO - FECHA DOBLE", fecha: "2026-03-29", lugar: "Santa María, Córdoba", categorias: ["Enduro"], inscripcion_abierta: false },
+      { nombre: "2° FECHA ENDURO - FECHA DOBLE", fecha: "2026-04-26", lugar: "Rincón, Neuquén", categorias: ["Enduro"], inscripcion_abierta: false },
+      { nombre: "3° FECHA ENDURO - FECHA SIMPLE", fecha: "2026-06-14", lugar: "Metán, Salta", categorias: ["Enduro"], inscripcion_abierta: false },
+      { nombre: "4° FECHA ENDURO - FECHA DOBLE", fecha: "2026-07-19", lugar: "Aguilares, Tucumán", categorias: ["Enduro"], inscripcion_abierta: false },
+      { nombre: "5° FECHA ENDURO - FECHA SIMPLE", fecha: "2026-08-23", lugar: "San Juan", categorias: ["Enduro"], inscripcion_abierta: false },
+      { nombre: "6° FECHA ENDURO - FECHA DOBLE", fecha: "2026-09-27", lugar: "Tupungato, Mendoza", categorias: ["Enduro"], inscripcion_abierta: false },
+      { nombre: "7° FECHA ENDURO - FECHA DOBLE", fecha: "2026-11-15", lugar: "S.C. Bariloche, Río Negro", categorias: ["Enduro"], inscripcion_abierta: false }
+    ];
+
+    const { error } = await supabase.from("carreras").insert(officialRaces);
+    if (error) toast.error(error.message);
+    else {
+      toast.success("Calendario oficial 2026 cargado con éxito");
+      fetchAll();
+    }
+  };
+
   useEffect(() => { fetchAll(); }, []);
 
   const addCarrera = async () => {
@@ -104,7 +148,12 @@ export default function AdminCarreras() {
   return (
     <div className="space-y-6">
       <div className="rounded-lg border border-border bg-card p-4">
-        <h3 className="mb-3 font-display text-sm font-semibold uppercase tracking-wider">Nueva carrera</h3>
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="font-display text-sm font-semibold uppercase tracking-wider">Nueva carrera</h3>
+          <Button variant="outline" size="sm" onClick={initializeOfficialCalendar} className="text-[10px] text-accent border-accent hover:bg-accent/10">
+            Sincronizar Calendario Oficial 2026
+          </Button>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><Label className="text-xs">Nombre</Label><Input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></div>
           <div><Label className="text-xs">Fecha</Label><Input type="date" value={form.fecha} onChange={(e) => setForm({ ...form, fecha: e.target.value })} /></div>

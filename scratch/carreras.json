@@ -1,0 +1,25 @@
+[
+  { "nombre": "1° FECHA CAV - TERMAS DE RIO HONDO", "fecha": "2026-04-05", "lugar": "SANTIAGO DEL ESTERO", "categorias": ["CAV", "Velocidad"], "inscripcion_abierta": false },
+  { "nombre": "2° FECHA CAV - TOAY", "fecha": "2026-05-24", "lugar": "LA PAMPA", "categorias": ["CAV", "Velocidad"], "inscripcion_abierta": false },
+  { "nombre": "3° FECHA CAV - SAN NICOLAS", "fecha": "2026-06-21", "lugar": "BUENOS AIRES", "categorias": ["CAV", "Velocidad"], "inscripcion_abierta": false },
+  { "nombre": "4° FECHA CAV - AUTODROMO DE CONCORDIA", "fecha": "2026-08-09", "lugar": "ENTRE RIOS", "categorias": ["CAV", "Velocidad"], "inscripcion_abierta": false },
+  { "nombre": "5° FECHA CAV - VILLICUM", "fecha": "2026-09-06", "lugar": "SAN JUAN", "categorias": ["CAV", "Velocidad"], "inscripcion_abierta": false },
+  { "nombre": "6° FECHA CAV - TERMAS DE RIO HONDO", "fecha": "2026-10-11", "lugar": "SANTIAGO DEL ESTERO", "categorias": ["CAV", "Velocidad"], "inscripcion_abierta": false },
+  { "nombre": "7° FECHA CAV - VILLICUM", "fecha": "2026-11-15", "lugar": "SAN JUAN", "categorias": ["CAV", "Velocidad"], "inscripcion_abierta": false },
+  
+  { "nombre": "1° FECHA MXA - WMX/MINI - LAS BARDAS", "fecha": "2026-04-12", "lugar": "NEUQUEN", "categorias": ["MX", "Motocross"], "inscripcion_abierta": false },
+  { "nombre": "2° FECHA MXA - WMX - DOLORES", "fecha": "2026-05-10", "lugar": "BUENOS AIRES", "categorias": ["MX", "Motocross"], "inscripcion_abierta": false },
+  { "nombre": "3° FECHA MXA - MINI - Gral. ALVEAR", "fecha": "2026-06-07", "lugar": "MENDOZA", "categorias": ["MX", "Motocross"], "inscripcion_abierta": false },
+  { "nombre": "4° FECHA MXA - WMX - SAN JUAN", "fecha": "2026-07-12", "lugar": "SAN JUAN", "categorias": ["MX", "Motocross"], "inscripcion_abierta": false },
+  { "nombre": "5° FECHA MXA - MINI - CAMPANAS DE ROSARIO", "fecha": "2026-08-09", "lugar": "CATAMARCA", "categorias": ["MX", "Motocross"], "inscripcion_abierta": false },
+  { "nombre": "6° FECHA MXA - WMX - EL DORADO", "fecha": "2026-09-06", "lugar": "MISIONES", "categorias": ["MX", "Motocross"], "inscripcion_abierta": false },
+  
+  { "nombre": "ENDURO DEL VERANO 2026", "fecha": "2026-02-22", "lugar": "VILLA GESELL", "categorias": ["Enduro"], "inscripcion_abierta": false },
+  { "nombre": "1° FECHA ENDURO - FECHA DOBLE", "fecha": "2026-03-29", "lugar": "SANTA MARIA, CORDOBA", "categorias": ["Enduro"], "inscripcion_abierta": false },
+  { "nombre": "2° FECHA ENDURO - FECHA DOBLE", "fecha": "2026-04-26", "lugar": "RINCON, NEUQUEN", "categorias": ["Enduro"], "inscripcion_abierta": false },
+  { "nombre": "3° FECHA ENDURO - FECHA SIMPLE", "fecha": "2026-06-14", "lugar": "METAN, SALTA", "categorias": ["Enduro"], "inscripcion_abierta": false },
+  { "nombre": "4° FECHA ENDURO - FECHA DOBLE", "fecha": "2026-07-19", "lugar": "AGUILARES, TUCUMAN", "categorias": ["Enduro"], "inscripcion_abierta": false },
+  { "nombre": "5° FECHA ENDURO - FECHA SIMPLE", "fecha": "2026-08-23", "lugar": "SAN JUAN", "categorias": ["Enduro"], "inscripcion_abierta": false },
+  { "nombre": "6° FECHA ENDURO - FECHA DOBLE", "fecha": "2026-09-27", "lugar": "TUPUNGATO, MENDOZA", "categorias": ["Enduro"], "inscripcion_abierta": false },
+  { "nombre": "7° FECHA ENDURO - FECHA DOBLE", "fecha": "2026-11-15", "lugar": "S.C. BARILOCHE, RIO NEGRO", "categorias": ["Enduro"], "inscripcion_abierta": false }
+]

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,8 +9,9 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 
 const Auth = () => {
-  const [isLogin, setIsLogin] = useState(true);
-  const [loading, setLoading] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [isLogin, setIsLogin] = useState(searchParams.get("mode") !== "register");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
 
   // Login fields
@@ -27,14 +28,19 @@ const Auth = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setLoading(false);
-    if (error) {
-      toast.error(error.message);
-    } else {
-      toast.success("Sesión iniciada");
-      navigate("/tramites");
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        toast.error(error.message);
+      } else {
+        toast.success("Sesión iniciada");
+        navigate("/tramites");
+      }
+    } catch (err: any) {
+      toast.error("Error al iniciar sesión");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -44,20 +50,25 @@ const Auth = () => {
       toast.error("DNI, nombre y apellido son obligatorios");
       return;
     }
-    setLoading(true);
-    const { error } = await supabase.auth.signUp({
-      email: regEmail,
-      password: regPassword,
-      options: {
-        emailRedirectTo: window.location.origin,
-        data: { dni, nombre, apellido, telefono },
-      },
-    });
-    setLoading(false);
-    if (error) {
-      toast.error(error.message);
-    } else {
-      toast.success("Cuenta creada. Revisá tu email para confirmar.");
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.auth.signUp({
+        email: regEmail,
+        password: regPassword,
+        options: {
+          emailRedirectTo: window.location.origin,
+          data: { dni, nombre, apellido, telefono },
+        },
+      });
+      if (error) {
+        toast.error(error.message);
+      } else {
+        toast.success("Cuenta creada. Revisá tu email para confirmar.");
+      }
+    } catch (err: any) {
+      toast.error("Error al crear cuenta");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -79,8 +90,8 @@ const Auth = () => {
                 <Label htmlFor="password">Contraseña</Label>
                 <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               </div>
-              <Button type="submit" className="w-full font-display" disabled={loading}>
-                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button type="submit" className="w-full font-display" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Ingresar
               </Button>
             </form>
@@ -112,14 +123,15 @@ const Auth = () => {
                 <Label htmlFor="regPassword">Contraseña *</Label>
                 <Input id="regPassword" type="password" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} required minLength={6} />
               </div>
-              <Button type="submit" className="w-full font-display" disabled={loading}>
-                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button type="submit" className="w-full font-display" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Crear Cuenta
               </Button>
             </form>
           )}
 
           <button
+            type="button"
             onClick={() => setIsLogin(!isLogin)}
             className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-foreground"
           >
