@@ -16,6 +16,11 @@ import PaymentSection, { type DatosPago, type MedioPago } from "@/components/Pay
 import CarrerasInscripcion from "@/components/CarrerasInscripcion";
 import FichaMedicaForm from "@/components/FichaMedicaForm";
 import { REGLAS_FALLBACK, fetchReglasActivas, validarElegibilidad, type CategoriaRegla } from "@/lib/rules";
+import {
+  esCategoriaMX3,
+  NUMEROS_BLOQUEADOS_MX3,
+  verificarNumeroDisponibleEnPista,
+} from "@/lib/categorias-reglamento";
 
 interface Category {
   id: string;
@@ -56,6 +61,7 @@ const Tramites = () => {
   const [marca, setMarca] = useState("");
   const [motivo, setMotivo] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [reservaErrors, setReservaErrors] = useState<{ category?: string; number?: string }>({});
   const [showFichaMedica, setShowFichaMedica] = useState(false);
   const [fichaMedicaData, setFichaMedicaData] = useState<any>(null);
 
@@ -112,6 +118,7 @@ const Tramites = () => {
     setActiveForm(null);
     setSelectedCategory("");
     setSelectedNumber("");
+    setReservaErrors({});
     setMarca("");
     setMotivo("");
     setMedioPago(null);
@@ -138,14 +145,61 @@ const Tramites = () => {
       }
     }
     setSelectedCategory(catId);
+    setReservaErrors((prev) => {
+      if (!prev.category) return prev;
+      const next = { ...prev };
+      delete next.category;
+      return next;
+    });
   };
 
   // Reserva de número
   const handleSubmitReservation = async () => {
-    if (!selectedCategory || !selectedNumber || !profile) return;
-    const num = parseInt(selectedNumber);
-    if (isNaN(num) || num < 1 || num > 999) { toast.error("Número inválido (1-999)"); return; }
+    if (!profile) return;
+    const errors: { category?: string; number?: string } = {};
 
+    if (!selectedCategory) {
+      errors.category = "Seleccioná una categoría.";
+    } else {
+      const selectedCatName = categories.find((c) => c.id === selectedCategory)?.name;
+      const existingInCategory = reservations.find(
+        (r) =>
+          r.status !== "rejected" &&
+          selectedCatName &&
+          r.categories?.name?.toLowerCase() === selectedCatName.toLowerCase()
+      );
+      if (existingInCategory) {
+        errors.category = `Ya tenés una reserva registrada en ${selectedCatName} (N° #${existingInCategory.number}). No podés generar una nueva reserva para la misma categoría.`;
+      }
+    }
+
+    const rawNum = selectedNumber.trim();
+    const num = Number(rawNum);
+    const selectedCatName = categories.find((c) => c.id === selectedCategory)?.name || "";
+    if (!rawNum) {
+      errors.number = "Ingresá un número de moto.";
+    } else if (!Number.isInteger(num) || num < 6 || num > 999) {
+      errors.number = "El número debe ser un entero entre 6 y 999 (1 al 5 reservados).";
+    } else if (selectedCatName) {
+      const disp = verificarNumeroDisponibleEnPista(
+        num,
+        selectedCatName,
+        reservations
+          .filter((r) => r.status !== "rejected" && r.categories?.name)
+          .map((r) => ({ numero: String(r.number), clase: r.categories!.name }))
+      );
+      if (!disp.disponible) {
+        errors.number = disp.motivo || `El número #${num} no está disponible en ${selectedCatName}.`;
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setReservaErrors(errors);
+      toast.error("Revisá los campos resaltados antes de enviar la reserva.");
+      return;
+    }
+
+    setReservaErrors({});
     setSubmitting(true);
     const { error } = await supabase.from("number_reservations").insert({
       user_id: user!.id,
@@ -156,8 +210,13 @@ const Tramites = () => {
     setSubmitting(false);
 
     if (error) {
-      if (error.code === "23505") toast.error("Ese número ya está reservado en esa categoría.");
-      else toast.error(error.message);
+      if (error.code === "23505") {
+        const msg = "Ese número ya está reservado en esa categoría.";
+        setReservaErrors({ number: msg });
+        toast.error(msg);
+      } else {
+        toast.error(error.message);
+      }
     } else {
       toast.success(num <= 10 ? "Reserva enviada. Pendiente de aprobación del admin." : "Número reservado con éxito.");
       resetForm();
@@ -312,20 +371,53 @@ const Tramites = () => {
       renderForm: () => (
         <div className="space-y-4 rounded-md border border-border bg-background p-4">
           <div>
-            <Label>Categoría</Label>
+            <Label className={reservaErrors.category ? "text-destructive font-semibold" : ""}>Categoría *</Label>
             <Select value={selectedCategory} onValueChange={handleCategoryChange}>
-              <SelectTrigger><SelectValue placeholder="Seleccionar categoría" /></SelectTrigger>
+              <SelectTrigger className={reservaErrors.category ? "border-destructive ring-1 ring-destructive focus:ring-destructive bg-destructive/5" : ""}>
+                <SelectValue placeholder="Seleccionar categoría" />
+              </SelectTrigger>
               <SelectContent>
                 {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
+            {reservaErrors.category && (
+              <p className="mt-1 flex items-center gap-1 text-xs font-medium text-destructive">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>{reservaErrors.category}</span>
+              </p>
+            )}
           </div>
           <div>
-            <Label>Número (11-999 libre / 1-10 requiere aprobación)</Label>
-            <Input type="number" min={1} max={999} placeholder="Ej: 42" value={selectedNumber} onChange={(e) => setSelectedNumber(e.target.value)} />
+            <Label className={reservaErrors.number ? "text-destructive font-semibold" : ""}>
+              Número (6 al 999) *
+            </Label>
+            <Input
+              type="number"
+              min={6}
+              max={999}
+              placeholder="Ej: 42"
+              value={selectedNumber}
+              aria-invalid={!!reservaErrors.number}
+              className={reservaErrors.number ? "border-destructive ring-1 ring-destructive focus-visible:ring-destructive bg-destructive/5" : ""}
+              onChange={(e) => {
+                setSelectedNumber(e.target.value);
+                setReservaErrors((prev) => {
+                  if (!prev.number) return prev;
+                  const next = { ...prev };
+                  delete next.number;
+                  return next;
+                });
+              }}
+            />
+            {reservaErrors.number && (
+              <p className="mt-1 flex items-center gap-1 text-xs font-medium text-destructive">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>{reservaErrors.number}</span>
+              </p>
+            )}
           </div>
           <div className="flex gap-2">
-            <Button onClick={handleSubmitReservation} disabled={!selectedCategory || !selectedNumber || submitting} className="font-display" size="sm">
+            <Button onClick={handleSubmitReservation} disabled={submitting} className="font-display" size="sm">
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Reservar
             </Button>
             <Button variant="ghost" size="sm" onClick={resetForm} className="font-display">Cancelar</Button>

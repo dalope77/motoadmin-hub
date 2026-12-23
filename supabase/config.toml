@@ -1,1 +1,25 @@
 project_id = "ypuhvucfaeitekrbcofw"
+
+[functions.ocr-comprobante]
+verify_jwt = false
+
+[functions.verificar-identidad]
+verify_jwt = true
+
+[functions.public-inscripcion-init]
+verify_jwt = false
+
+[functions.tracking-portal]
+verify_jwt = false
+
+[functions.telegram-webhook]
+verify_jwt = false
+
+[functions.dispatch-notifications]
+verify_jwt = false
+
+[functions.check-vencimientos]
+verify_jwt = false
+
+[functions.confirmar-reserva-email]
+verify_jwt = false

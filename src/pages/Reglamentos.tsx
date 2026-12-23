@@ -1,82 +1,157 @@
+import { useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Layout from "@/components/Layout";
-import { FileText, Download, Search } from "lucide-react";
+import { ChevronLeft, Download, FileText, Search, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { CAMOD_DOCUMENTOS, type ReglamentoScope } from "@/data/camod-official";
 
-const reglamentos = [
-  { 
-    title: "Ficha Médica 2026 (Obligatoria)", 
-    category: "Administrativo", 
-    date: "Ene 2026",
-    url: "https://camod.com.ar/gestor/uploads/general_regulations/69a58de2a49396.75886528.pdf"
-  },
-  { 
-    title: "Normativa de Seguridad de Cascos 2026", 
-    category: "Seguridad", 
-    date: "Dic 2025",
-    url: "https://camod.com.ar/gestor/uploads/general_regulations/69bbdb6b87b024.85019450.pdf"
-  },
-  { 
-    title: "Reglamento Técnico de Combustibles y Lubricantes", 
-    category: "Técnica", 
-    date: "Dic 2025",
-    url: "https://camod.com.ar/gestor/uploads/general_regulations/67ab8223e9b1e2.68457023.pdf"
-  },
-  { 
-    title: "Código Deportivo CAMOD", 
-    category: "General", 
-    date: "Oct 2025",
-    url: "https://camod.com.ar/gestor/uploads/general_regulations/67ab8223e9b1e2.68457023.pdf"
-  },
-  { 
-    title: "Reglamento Técnico Motocross (MXA)", 
-    category: "Técnica", 
-    date: "Ene 2026",
-    url: "#"
-  },
-  { 
-    title: "Reglamento Velocidad (CAV) 2026", 
-    category: "Técnica", 
-    date: "Ene 2026",
-    url: "#"
-  },
-];
+export default function Reglamentos() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const tipoParam = (searchParams.get("tipo") || "").toLowerCase();
+  const catParam = (searchParams.get("cat") || "").toUpperCase();
+  const qParam = searchParams.get("q") || "";
 
-const Reglamentos = () => (
-  <Layout>
-    <section className="py-20">
-      <div className="container">
-        <h1 className="mb-2 font-display text-4xl font-bold text-foreground">Reglamentos y Normativas</h1>
-        <p className="mb-8 text-muted-foreground">Documentación oficial vigente de CAMOD.</p>
+  const [searchQuery, setSearchQuery] = useState(qParam);
+  const [subFilter, setSubFilter] = useState("Todas");
 
-        <div className="mb-8 flex max-w-md gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="Buscar reglamento..." className="pl-10" />
+  const activeScope: ReglamentoScope =
+    tipoParam === "normativas"
+      ? "normativa"
+      : catParam === "CAV" || catParam === "MXA" || catParam === "ENDURO"
+      ? catParam
+      : "institucional";
+
+  const scopedDocs = useMemo(
+    () => CAMOD_DOCUMENTOS.filter((d) => d.scope === activeScope),
+    [activeScope]
+  );
+
+  const subcategorias = useMemo(() => {
+    const subs = Array.from(new Set(scopedDocs.map((d) => d.subcategoria).filter(Boolean) as string[]));
+    return subs.length > 0 ? ["Todas", ...subs] : [];
+  }, [scopedDocs]);
+
+  const filtered = scopedDocs.filter((d) => {
+    if (subFilter !== "Todas" && d.subcategoria !== subFilter) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      d.title.toLowerCase().includes(q) ||
+      d.description.toLowerCase().includes(q) ||
+      (d.subcategoria?.toLowerCase().includes(q) ?? false)
+    );
+  });
+
+  const heading =
+    activeScope === "normativa"
+      ? {
+          title: "Normativas Comunes — CAMoD",
+          subtitle: "Normativas generales vigentes para todas las especialidades (cascos, combustibles, seguridad médica).",
+        }
+      : activeScope === "institucional"
+      ? {
+          title: "Reglamentos Institucionales — CAMoD",
+          subtitle: "Documentación institucional, estatutos y código deportivo de la Confederación.",
+        }
+      : {
+          title: `Reglamentos Oficiales — ${activeScope}`,
+          subtitle: `Reglamento general de ${activeScope} y reglamentos específicos por categoría.`,
+        };
+
+  return (
+    <Layout>
+      <section className="py-14">
+        <div className="container max-w-5xl space-y-6">
+          <div>
+            <button
+              onClick={() => navigate("/")}
+              className="mb-3 flex items-center gap-1.5 font-display text-xs text-primary hover:underline"
+            >
+              <ChevronLeft className="h-4 w-4" /> Volver al inicio
+            </button>
+            <div className="flex items-center gap-2 text-primary text-xs font-bold uppercase tracking-wider mb-1">
+              <ShieldCheck className="h-4 w-4" />
+              <span>Documentación Oficial</span>
+            </div>
+            <h1 className="font-display text-3xl font-bold text-foreground md:text-4xl">
+              {heading.title}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">{heading.subtitle}</p>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative max-w-md w-full">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar reglamento o normativa..."
+                className="pl-9"
+              />
+            </div>
+
+            {subcategorias.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {subcategorias.map((s) => (
+                  <Button
+                    key={s}
+                    size="sm"
+                    variant={subFilter === s ? "default" : "outline"}
+                    onClick={() => setSubFilter(s)}
+                    className="font-display text-xs"
+                  >
+                    {s}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-4">
+            {filtered.map((doc) => (
+              <div
+                key={doc.id}
+                className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                    <FileText className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-base font-bold text-foreground">{doc.title}</h3>
+                      {doc.subcategoria && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          {doc.subcategoria}
+                        </Badge>
+                      )}
+                      <Badge variant="outline" className="text-[10px]">
+                        {doc.date}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{doc.description}</p>
+                  </div>
+                </div>
+
+                <Button asChild size="sm" variant="outline" className="shrink-0 font-display text-xs">
+                  <a href={doc.url} target="_blank" rel="noopener noreferrer">
+                    <Download className="mr-1.5 h-3.5 w-3.5" /> Ver / Descargar PDF
+                  </a>
+                </Button>
+              </div>
+            ))}
+
+            {filtered.length === 0 && (
+              <div className="rounded-lg border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
+                No se encontraron documentos para este criterio.
+              </div>
+            )}
           </div>
         </div>
-
-        <div className="space-y-3">
-          {reglamentos.map((r, i) => (
-            <div key={i} className="flex items-center gap-4 rounded-lg border border-border bg-card p-5 transition-colors hover:border-primary/30">
-              <div className="flex h-10 w-10 items-center justify-center rounded bg-primary/10 text-primary">
-                <FileText size={20} />
-              </div>
-              <div className="flex-1">
-                <div className="font-display text-sm font-semibold text-foreground">{r.title}</div>
-                <div className="text-xs text-muted-foreground">{r.category} · {r.date}</div>
-              </div>
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary" asChild>
-                <a href={r.url} target="_blank" rel="noopener noreferrer">
-                  <Download size={16} />
-                </a>
-              </Button>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  </Layout>
-);
-
-export default Reglamentos;
+      </section>
+    </Layout>
+  );
+}

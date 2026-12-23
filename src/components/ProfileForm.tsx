@@ -1,14 +1,16 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import DomicilioFields from "@/components/DomicilioFields";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { Loader2, AlertTriangle, CheckCircle, Download } from "lucide-react";
+import { Loader2, AlertTriangle, CheckCircle, Download, Sparkles, ShieldCheck } from "lucide-react";
 import { generatePDF } from "@/lib/pdf-generator";
 import DocumentUpload from "@/components/DocumentUpload";
+import { verifyPilotIdentityWithAI } from "@/lib/ai-identity-verification";
 
 const DOC_TYPES = ["DNI", "Pasaporte", "Cédula", "Otro"];
 
@@ -62,6 +64,9 @@ export default function ProfileForm({ isDeclaracionJurada = false, onComplete }:
   const [email, setEmail] = useState("");
   const [dniAnverso, setDniAnverso] = useState<string | null>(null);
   const [dniReverso, setDniReverso] = useState<string | null>(null);
+  const [dniValidationStatus, setDniValidationStatus] = useState<string>("pendiente");
+  const [dniValidationNotes, setDniValidationNotes] = useState<string>("");
+  const [verificandoIA, setVerificandoIA] = useState(false);
 
   useEffect(() => {
     fetchCategories();
@@ -87,7 +92,7 @@ export default function ProfileForm({ isDeclaracionJurada = false, onComplete }:
     if (!profile) return;
     const { data } = await supabase
       .from("profiles")
-      .select("doc_tipo, fecha_nacimiento, pais, categoria_id, numero_moto, equipo, dni_anverso_url, dni_reverso_url")
+      .select("doc_tipo, fecha_nacimiento, pais, categoria_id, numero_moto, equipo, dni_anverso_url, dni_reverso_url, dni_validation_status, dni_validation_notes")
       .eq("id", profile.id)
       .single();
     if (data) {
@@ -99,6 +104,53 @@ export default function ProfileForm({ isDeclaracionJurada = false, onComplete }:
       setEquipo(data.equipo || "");
       setDniAnverso(data.dni_anverso_url || null);
       setDniReverso(data.dni_reverso_url || null);
+      setDniValidationStatus(data.dni_validation_status || "pendiente");
+      setDniValidationNotes(data.dni_validation_notes || "");
+    }
+  };
+
+  const handleConstatarIA = async () => {
+    if (!dniAnverso || !dniReverso) {
+      toast.error("Debes subir ambas fotos del DNI (frente y dorso) para constatar con IA");
+      return;
+    }
+    setVerificandoIA(true);
+    try {
+      const res = await verifyPilotIdentityWithAI(
+        {
+          nombre: nombre.trim(),
+          apellido: apellido.trim(),
+          dni: dni.trim(),
+          fechaNacimiento,
+          domicilio: direccion.trim(),
+          localidad: ciudad.trim(),
+          provincia: provincia.trim(),
+          pais: pais.trim(),
+          celular: telefono.trim(),
+          email: email.trim(),
+        },
+        dniAnverso,
+        dniReverso
+      );
+
+      const status = "constatado_ia";
+      const notes = `Constatado IA: Código ${res.codigoVerificacion} (Score ${res.score}%)`;
+
+      await supabase
+        .from("profiles")
+        .update({
+          dni_validation_status: status,
+          dni_validation_notes: notes,
+        })
+        .eq("id", profile!.id);
+
+      setDniValidationStatus(status);
+      setDniValidationNotes(notes);
+      toast.success("¡Constatación con IA completada exitosamente!");
+    } catch (err: any) {
+      toast.error("Error al constatar: " + (err.message || "Reintente"));
+    } finally {
+      setVerificandoIA(false);
     }
   };
 
@@ -278,8 +330,12 @@ export default function ProfileForm({ isDeclaracionJurada = false, onComplete }:
         </h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <Label htmlFor="direccion">Dirección *</Label>
-            <Input id="direccion" value={direccion} onChange={(e) => setDireccion(e.target.value)} required placeholder="Calle y número" />
+            <DomicilioFields
+              idPrefix="profile-domicilio"
+              value={direccion}
+              onChange={setDireccion}
+              required
+            />
           </div>
           <div>
             <Label htmlFor="ciudad">Localidad *</Label>
@@ -367,6 +423,52 @@ export default function ProfileForm({ isDeclaracionJurada = false, onComplete }:
               onUploaded={setDniReverso}
               onRemoved={() => setDniReverso(null)}
             />
+          </div>
+
+          {/* Estado de Constatación con IA */}
+          <div className="mt-4 rounded-lg border border-border bg-card p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-primary" />
+                <div>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
+                    Estado de Constatación de Persona (IA)
+                  </span>
+                  <span className="text-sm font-bold text-foreground">
+                    {dniValidationStatus === "constatado_ia" ? (
+                      <span className="text-emerald-400 flex items-center gap-1">
+                        <CheckCircle className="h-4 w-4" /> Validado por Inteligencia Artificial
+                      </span>
+                    ) : (
+                      <span className="text-amber-400">Pendiente de constatación</span>
+                    )}
+                  </span>
+                  {dniValidationNotes && (
+                    <p className="text-xs text-muted-foreground mt-0.5">{dniValidationNotes}</p>
+                  )}
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleConstatarIA}
+                disabled={verificandoIA || !dniAnverso || !dniReverso}
+                className="font-display text-xs tracking-wider border-primary/40 hover:bg-primary/10"
+              >
+                {verificandoIA ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Constatando...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="mr-1.5 h-3.5 w-3.5 text-amber-400" />
+                    {dniValidationStatus === "constatado_ia" ? "Re-constatar con IA" : "Constatar con IA"}
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         </div>
       )}

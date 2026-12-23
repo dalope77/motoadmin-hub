@@ -1,44 +1,50 @@
 // Edge function: OCR de comprobante de transferencia con Lovable AI
 // Recibe { imageUrl } o { imageBase64 } y devuelve datos estructurados del pago.
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-};
+import { getCorsHeaders, jsonResponse } from "../_shared/cors.ts";
 
 interface OcrRequest {
   imageUrl?: string;
   imageBase64?: string; // data URL or raw base64
 }
 
+const MAX_BASE64_LENGTH = 14_000_000;
+
+function isSafeHttpsUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { headers: getCorsHeaders(req) });
   }
 
   try {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
-      return new Response(
-        JSON.stringify({ error: "LOVABLE_API_KEY no configurada" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+      return jsonResponse(req, { error: "LOVABLE_API_KEY no configurada" }, 503);
     }
 
     const body = (await req.json()) as OcrRequest;
     if (!body.imageUrl && !body.imageBase64) {
-      return new Response(
-        JSON.stringify({ error: "Falta imageUrl o imageBase64" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+      return jsonResponse(req, { error: "Falta imageUrl o imageBase64" }, 400);
     }
 
-    // Build the image content for the model
     let imageContent: { type: "image_url"; image_url: { url: string } };
     if (body.imageUrl) {
+      if (!isSafeHttpsUrl(body.imageUrl)) {
+        return jsonResponse(req, { error: "imageUrl debe usar HTTPS válido" }, 400);
+      }
       imageContent = { type: "image_url", image_url: { url: body.imageUrl } };
     } else {
+      if (body.imageBase64!.length > MAX_BASE64_LENGTH) {
+        return jsonResponse(req, { error: "La imagen supera el tamaño máximo permitido" }, 413);
+      }
       const dataUrl = body.imageBase64!.startsWith("data:")
         ? body.imageBase64!
         : `data:image/jpeg;base64,${body.imageBase64}`;
@@ -59,14 +65,14 @@ Deno.serve(async (req) => {
             {
               role: "system",
               content:
-                "Sos un asistente que extrae datos de comprobantes de transferencias bancarias argentinas. Devolvés solo los datos visibles. Si un campo no está claro, dejalo en null.",
+                "Sos un asistente que extrae datos de comprobantes de transferencias bancarias o billeteras virtuales argentinas. Devolvés solo los datos visibles. Si un campo no está claro, dejalo en null.",
             },
             {
               role: "user",
               content: [
                 {
                   type: "text",
-                  text: "Extraé los datos de este comprobante de transferencia.",
+                  text: "Extraé los datos de este comprobante de pago.",
                 },
                 imageContent,
               ],
@@ -81,37 +87,13 @@ Deno.serve(async (req) => {
                 parameters: {
                   type: "object",
                   properties: {
-                    monto: {
-                      type: ["number", "null"],
-                      description: "Monto pagado en pesos argentinos.",
-                    },
-                    pagador: {
-                      type: ["string", "null"],
-                      description: "Nombre del titular que realizó el pago.",
-                    },
-                    nro_transaccion: {
-                      type: ["string", "null"],
-                      description:
-                        "Número de operación / transacción / comprobante.",
-                    },
-                    banco: {
-                      type: ["string", "null"],
-                      description: "Banco emisor / receptor.",
-                    },
-                    cuenta: {
-                      type: ["string", "null"],
-                      description: "CBU, alias o número de cuenta destino.",
-                    },
-                    fecha: {
-                      type: ["string", "null"],
-                      description: "Fecha del pago en formato YYYY-MM-DD.",
-                    },
-                    confianza: {
-                      type: "string",
-                      enum: ["alta", "media", "baja"],
-                      description:
-                        "Qué tan confiable es la lectura del comprobante.",
-                    },
+                    monto: { type: ["number", "null"] },
+                    pagador: { type: ["string", "null"] },
+                    nro_transaccion: { type: ["string", "null"] },
+                    banco: { type: ["string", "null"] },
+                    cuenta: { type: ["string", "null"] },
+                    fecha: { type: ["string", "null"] },
+                    confianza: { type: "string", enum: ["alta", "media", "baja"] },
                   },
                   required: ["confianza"],
                   additionalProperties: false,
@@ -128,51 +110,30 @@ Deno.serve(async (req) => {
     );
 
     if (aiResponse.status === 429) {
-      return new Response(
-        JSON.stringify({
-          error: "Demasiadas solicitudes. Probá de nuevo en unos segundos.",
-        }),
-        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+      return jsonResponse(req, { error: "Demasiadas solicitudes. Probá de nuevo en unos segundos." }, 429);
     }
     if (aiResponse.status === 402) {
-      return new Response(
-        JSON.stringify({
-          error: "Sin créditos de IA. Recargá en Settings > Workspace > Usage.",
-        }),
-        { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+      return jsonResponse(req, { error: "Sin créditos de IA disponibles." }, 402);
     }
     if (!aiResponse.ok) {
       const t = await aiResponse.text();
       console.error("AI gateway error:", aiResponse.status, t);
-      return new Response(
-        JSON.stringify({ error: "Error del modelo de IA" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+      return jsonResponse(req, { error: "Error del modelo de IA" }, 502);
     }
 
     const json = await aiResponse.json();
-    const toolCall =
-      json.choices?.[0]?.message?.tool_calls?.[0]?.function?.arguments;
+    const toolCall = json.choices?.[0]?.message?.tool_calls?.[0]?.function?.arguments;
     if (!toolCall) {
-      return new Response(
-        JSON.stringify({ error: "El modelo no devolvió datos estructurados" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
+      return jsonResponse(req, { error: "El modelo no devolvió datos estructurados" }, 502);
     }
     const datos = JSON.parse(toolCall);
-    return new Response(JSON.stringify({ datos }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse(req, { datos }, 200);
   } catch (e) {
     console.error("ocr-comprobante error:", e);
-    return new Response(
-      JSON.stringify({
-        error: e instanceof Error ? e.message : "Error desconocido",
-      }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    return jsonResponse(
+      req,
+      { error: e instanceof Error ? e.message : "Error desconocido" },
+      500,
     );
   }
 });

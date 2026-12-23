@@ -6,7 +6,7 @@ const Footer = () => (
       <div>
         <div className="mb-3 font-display text-lg font-bold text-foreground">CAMOD</div>
         <p className="text-sm text-muted-foreground">
-          Confederación Argentina de Motociclismo Deportivo. Organizamos, regulamos y promovemos el motociclismo competitivo en Argentina.
+          Confederación Argentina de Motociclismo Deportivo, Regulando y promoviendo el motociclismo competitivo y recreativo en la Argentina.
         </p>
       </div>
       <div>
@@ -21,8 +21,17 @@ const Footer = () => (
       <div>
         <h4 className="mb-3 font-display text-sm font-semibold text-foreground">Contacto</h4>
         <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-          <span>info@camod.org.ar</span>
-          <span>Buenos Aires, Argentina</span>
+          <a href="mailto:info@camod.com.ar" className="hover:text-primary transition-colors">
+            info@camod.com.ar
+          </a>
+          <a
+            href="https://www.camod.com.ar"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-primary transition-colors"
+          >
+            web: www.camod.com.ar
+          </a>
         </div>
       </div>
     </div>
